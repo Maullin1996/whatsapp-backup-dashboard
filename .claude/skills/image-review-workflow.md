@@ -119,8 +119,10 @@ orden final sin confirmarlo cuando se vaya a empezar a implementar**:
    **UI hecha** (menú "Resumen" en `ChatList` +
    ruta `/summary`, **solo para admin y superAdmin** — `canViewSummary`,
    decidido; Revisor y Sumador no la ven, ver `image-review-roles`;
-   `SummaryPage` con selector de fecha y
-   tarjetas por grupo y jornada, en `features/summary/`). Empezó con datos
+   `SummaryPage` con selector de fecha, en `features/summary/`; el rediseño
+   del 2026-10-06 la dejó como lista de grupos con tarjetas Revisor/Sumador,
+   ver abajo).
+   **Rediseño de la pantalla (2026-10-06, pedido del cliente; HECHO en código, hosting NO desplegado)**: `/summary` es una LISTA de grupos: un `SummaryGroupTile` por grupo (los que tienen problemas primero, `groupsBySeverity`; nombre y UNA píldora con el peor estado: N descuadres / N pendientes / Todo cuadra) con dos `SummaryRoleCard` lado a lado, Revisor y Sumador (total sumado y un chip por jornada, verde = registrada, gris = falta). Tocar una tarjeta abre `/summary/detail?chat=<chatJid>&role=<revisor|sumador>` (`SummaryRoleDetailPage`, mismo guard que `/summary`; el cálculo por rol vive en `RoleGroupSummary`, `domain/helpers/role_group_summary.dart`). El panel de resumen general, los filtros (`summaryFilterProvider`), la grilla y la tabla comparativa Revisor/Sumador por jornada se quitaron (el monto del descuadre entre roles ya no se muestra, solo la píldora del grupo); ancho máximo `AppSizes.summaryListMaxWidth` (760). Evidencia: `lib/app/router.dart` (rutas `/summary` y `/summary/detail`), `lib/features/summary/presentation/widgets/` y `lib/features/summary/domain/helpers/`. Detalle en `CLAUDE.md` (fila `summary`). Empezó con datos
    inventados (`MockSummaryRepository`, ya borrado); **desde el paso
    7, pieza d, lee datos reales** (ver "Pieza (d)" más abajo). **El Resumen mockeado ya incluye el aviso de imágenes sin
    registrar** (línea bajo cada rol, con `imagenesEnJornada` inventado en el
@@ -331,7 +333,10 @@ orden final sin confirmarlo cuando se vaya a empezar a implementar**:
      "Pieza `findMatches`" más abajo). Solo las
      coincidencias leen su mensaje (una vez por `messageId`) y su grupo (una
      vez por `chatJid`); cualquier lectura fallida → `Left`.
-   - **Pantalla**: siempre una lista por jornada (las del día: domingo solo
+   - **Pantalla (diseño ANTERIOR, superado por el rediseño del 2026-10-06:
+     lista de tarjetas por grupo, `/matches/group`, "Resultados del día", sin
+     jornadas ni diálogo de detalle; ver `image-review-firebase-integration`,
+     "Rediseño de la pantalla")**: siempre una lista por jornada (las del día: domingo solo
      `holiday`, si no mañana, tarde 1, tarde 2 y noche 1, más cualquier otra
      con registros del Revisor), cada una con los mismos ganadores del día;
      sin coincidencias: "Todavía no hay ganadores". El vacío de página queda
@@ -423,7 +428,8 @@ orden final sin confirmarlo cuando se vaya a empezar a implementar**:
    escribe `winning_numbers` con el formato esperado ("606" incluido, ceros
    a la izquierda, orden de texto) y la entrada manual vacía del 2026-10-02
    se descartó con `sin-loteria`. El cron corre solo (02:44, 03:44 y 04:44 del 2026-10-03,
-   `sin-cambios`; HECHO, logs del 2026-10-09/10: ahora al minuto :55): queda CONFIRMADO que Cloud Scheduler acepta `"every 60
+   `sin-cambios`; HECHO, logs del 2026-10-09/10: al minuto :55 hasta el deploy de la pieza b4, el
+   2026-10-10 a las 17:18 de Bogotá; desde entonces al minuto :19): queda CONFIRMADO que Cloud Scheduler acepta `"every 60
    minutes"`. El aviso `sin-loteria` se repite en cada corrida mientras
    exista esa entrada manual vacía (esperado).
    **DECIDIDO por el usuario**: los resultados del día D valen hasta las
@@ -443,7 +449,7 @@ orden final sin confirmarlo cuando se vaya a empezar a implementar**:
    (no verificada): que quien escribe `resultados_loterias` arma el id con
    la fecha en UTC (la fecha UTC de `createTime` coincide con el id: HECHO).
    Detalle en `image-review-firebase-integration`.
-   **Pieza b4 — HECHA en `functions/` (2026-10-10), PENDIENTE DE DESPLIEGUE**:
+   **Pieza b4 — HECHA en `functions/` (2026-10-10), DESPLEGADA y VERIFICADA (2026-10-10 17:18 Bogotá, revisión `syncwinningnumbers-00006-yic`)**:
    HECHO (lecturas a un punto en el tiempo de `whats-apuestas`):
    `resultados_loterias/D` trae los resultados de D-1 mientras su `updatedAt`
    sea anterior a las 13:30 de D y a esa hora se reemplaza por las 9 de día de
@@ -454,6 +460,7 @@ orden final sin confirmarlo cuando se vaya a empezar a implementar**:
    `updatedAt` es posterior al umbral de T; si T+1 existe con `updatedAt`
    posterior, T no se escribe (`omitida-reemplazada`). Manuales sin cambios.
    Detalle y consecuencias en `image-review-firebase-integration` ("Pieza b4").
+   **Verificado por lecturas de solo lectura (2026-10-10 y 2026-10-11, sin PITR)**: el deploy reinició la fase del cron y desde entonces corre al minuto :19 de Bogotá (primer resumen a las 18:19 del 10). `winning_numbers/2026-10-10` quedó con 32 entradas, que coinciden con la regla (documento 10-11 más la manual del 10-10, la manual reemplazando a la automática de la misma lotería: mismo número en las 32); se escribió a las 21:19 del 10 y a las 07:19 del 11 (`updateTime` 12:19:07Z) y se conservó intacta después de que el ERP reemplazó el documento 10-11 a las 13:30:35 del 11 (`updatedAt` 18:30:35Z): desde las 14:19 figura `omitida-reemplazada`. `winning_numbers/2026-10-11` se escribió por primera vez a las 14:19 del 11 con las 4 loterías de día que trae el ERP ese día (antioquenita_dia 9428, cash_three_dia 516, chontico_dia 2154, play_four_dia 5329), iguales a `resultados_loterias/2026-10-11`; no hay `manual_lotteries/2026-10-11` ni `resultados_loterias/2026-10-12`. `2026-10-09` figura `omitida-reemplazada` en todas las corridas desde el deploy (su contenido no se leyó en esta verificación). **Comportamiento observado, no un cambio**: una lotería con un valor no numérico en el ERP se descarta por `no-son-cifras` y queda fuera hasta que llega el número: Astro Luna estuvo descartada (WARNING `[GANADORES] descartado` en cada corrida) entre las 21:19 del 10 y las 06:19 del 11, y el 10-10 quedó con 31 entradas hasta las 07:19 del 11, cuando se escribió con las 32.
    **Pieza b3 — HECHA (2026-10-05) y DESPLEGADA (entre el 2026-10-05 y el 2026-10-06, deducido de la conversación, sin confirmar)**: **DECIDIDO por el
    usuario**: cada número registrado lleva su lotería y un ganador solo
    coincide con la misma lotería; la lista cerrada de 43 identificadores
@@ -630,13 +637,13 @@ Estado de despliegue en la revisión del 2026-10-06. **HECHO** = verificado con 
 **Pendientes (ninguno decidido):**
 1. Visto bueno del cliente y despliegue del hosting (la función antes que el hosting).
 2. Qué hacer con `discarded` (hoy solo se registra en el log).
-3. ~~Hasta las 13:30 de su fecha, el documento de la API trae datos de otra jornada.~~ **CERRADO por la pieza b4 (2026-10-10)**: el resultado de T se toma de `resultados_loterias/(T+1)`. Pendiente solo su despliegue; lo ya escrito mal (p. ej. `winning_numbers/2026-10-09` sin los 22 de tarde/noche) no se corrige solo.
+3. ~~Hasta las 13:30 de su fecha, el documento de la API trae datos de otra jornada.~~ **CERRADO por la pieza b4 (2026-10-10)**: el resultado de T se toma de `resultados_loterias/(T+1)`. Desplegada el 2026-10-10 a las 17:18 de Bogotá y verificada (ver "Pieza b4"); lo ya escrito mal (p. ej. `winning_numbers/2026-10-09` sin los 22 de tarde/noche) no se corrige solo.
 4. Un ganador cuya lotería no está en la lista no coincide con nada. Los boletos viejos de texto libre no coinciden con nada. Si el Revisor necesita una lotería que no está en la lista, hoy no puede guardar.
 5. Alias sin prueba por número: `doradotarde`, `doradonoche`, `pija0`, `pijao` y `pijo` (confirmados por el usuario); `doramaña` tiene 119 fechas de coincidencia por número.
 6. Retirar `night2` de `ASSIGNABLE_SHIFTS` (`functions/index.js`) y de `shiftKeyValido` (`firestore.rules.draft`; publicar la regla es a mano). `night2` ya no existe como jornada.
 7. Validar `codigo` y `loteria` en las reglas de Firestore, y las reglas de Storage (no están en el repo), que permiten escribir a cualquier usuario autenticado (dato del usuario).
 8. Probable índice de grupo de colecciones sobre `rol` para Coincidencias (el enlace sale del error de la primera consulta con ganadores, en el log `[COINCIDENCIAS] falló (firestore): ...`).
-9. Probar "Ver imagen" con una imagen real.
+9. Probar la imagen real de un ganador (el botón "Ver imagen" se quitó con el rediseño de `/matches`; la imagen se abre ahora desde la tarjeta del ganador en `GroupWinnersPage`; sigue sin probarse con una imagen real).
 10. Contadores `night2` existentes en `shift_image_counters` del bot (no se migran), y que el día del deploy una jornada pudo mezclar límites viejos y nuevos (aceptado).
 11. Las etiquetas de jornada llevan las horas escritas y no se actualizan si el ERP cambia un horario. Los mensajes ya cargados mantienen su etiqueta hasta cambiar de chat o de filtro. Un festivo depende de la fecha local del dispositivo.
 12. `pendingApproval` y `proposed*` del ERP se ignoran.

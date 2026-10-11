@@ -6,9 +6,9 @@ description: >
   ganadores y la coincidencia contra los números que registró el
   Revisor (con redirección a la imagen exacta), y la nueva fuente de
   jornadas que viene de **otro proyecto de Firebase** (reemplazando el
-  enum local `Shift`). Por ahora, jornadas y números ganadores van
-  mockeados/locales para pruebas, antes de conectar Firebase de
-  verdad — no asumas que ya están conectados. Consulta esta skill
+  enum local `Shift`). Jornadas y números ganadores ya vienen de datos reales
+  (función puente desplegada, Coincidencias y Resumen reales); lo
+  mockeado es solo el antecedente que se describe más abajo. Consulta esta skill
   SIEMPRE que se trabaje en: la Cloud Function de números ganadores,
   cualquier lógica de coincidencia/match de números, la pantalla de
   resumen donde aparecen las coincidencias, la fuente de datos de
@@ -77,7 +77,12 @@ refactor grande — coherente con la Clean Architecture del proyecto.
   no esta pantalla) y sin filtro por `allowedGroups` (coherente con el
   punto siguiente: mira todos los grupos, no solo los asignados al
   usuario).
-- **Agrupación de la visualización — siempre por jornada**: nunca existe
+- **Agrupación de la visualización — siempre por jornada** (**PENDIENTE,
+  regla de negocio no decidida**: el rediseño de `/matches` del 2026-10-06,
+  pedido por el cliente, ya no muestra jornadas — junta las del día por
+  grupo con `groupMatchesOf` —; el código ya lo hace, pero esta regla y
+  `image-review-domain` (reglas 3 a 5) no se han actualizado; decide el
+  usuario): nunca existe
   un total combinado de varias jornadas en un mismo día, coherente con la
   reconciliación (`image-review-domain`, regla 3-4) y los reportes (regla
   5). **La comparación, en cambio, es del día (DECIDIDO, pieza c)**: los
@@ -122,7 +127,10 @@ refactor grande — coherente con la Clean Architecture del proyecto.
   el grupo (`chatJid`/nombre del grupo) al que pertenece, quién lo
   envió, la hora y la jornada. **Ya no se muestra si el mensaje fue
   editado** (`messageEdited` se quitó en la pieza c).
-- **"Ver más" — corregido, NO navega al visor**: la UI construida abre
+- **"Ver más" — SUPERADO por el rediseño (2026-10-06: `MatchDetailDialog` y
+  "Ver imagen" se quitaron; la imagen se abre desde la tarjeta del ganador en
+  `GroupWinnersPage`, que empuja `ImageDetailPage`); lo que sigue es el diseño
+  anterior, corregido, NO navega al visor**: la UI construida abre
   un **diálogo de detalle propio** (`MatchDetailDialog`), no
   `ImageDetailPage` — no cambia el chat activo ni el filtro de fecha.
   Sigue vigente la idea original de no cargar la imagen completa solo
@@ -135,7 +143,9 @@ refactor grande — coherente con la Clean Architecture del proyecto.
   repo). Los campos alcanzan para el contexto sin cargar la imagen:
   `messageId`, `chatJid`, `senderName`, `storagePath`, `shift` y
   `localTime`.
-- **Pantalla dedicada, nueva** (no una sección de otra pantalla
+- **Rediseño de la pantalla (2026-10-06 y 2026-10-09, pedido del cliente; HECHO en código, hosting NO desplegado)**: `/matches` (`MatchesPage`) es una LISTA de tarjetas por grupo (`GroupMatchesTile`: nombre y "N ganadores"; los grupos con más ganadores primero; se listan TODOS los grupos, también con "0 ganadores" y con o sin números ganadores ese día: `groupMatchesListProvider` combina `dayMatchesProvider` con `allGroupsProvider`, y `groupMatchesOf` en `domain/helpers/group_matches.dart` junta las jornadas del día). Encima de la lista, la tarjeta plegable "Resultados del día" (`LotteryResultsCard`, `lotteryResultsOf` en `domain/helpers/lottery_results.dart`): las loterías jugadas ese día con su número ganador, agrupadas por lotería y ordenadas por nombre. Tocar una tarjeta abre `/matches/group?chat=<chatJid>` (`GroupWinnersPage`, mismo guard que `/matches` en `computeAuthRedirect`) con una tarjeta por ganador (lotería, número ganador, correo del Revisor, fecha, `codigo` y miniatura de la imagen; tocarla empuja `ImageDetailPage` sin formulario). Cada ganador muestra también "Número de la lotería" con los números completos que igualó (`winningNumbersFor` en `find_matches.dart` → `MatchEntry.winningNumbers`; `findMatches` no cambia). `JornadaMatchesSection`, `MatchDetailDialog` (con "Ver imagen") y las tiles por coincidencia se quitaron. Evidencia: `lib/app/router.dart` (rutas `/matches` y `/matches/group`), `lib/features/matches/presentation/{pages,widgets}/` y `lib/features/matches/domain/helpers/`. Detalle en `CLAUDE.md` (fila `matches`).
+- **Pantalla dedicada, nueva — diseño original, superado por el rediseño del
+  punto anterior en la lista por jornada** (no una sección de otra pantalla
   existente): muestra las coincidencias **por fecha**, con **el día
   actual como valor por defecto**, y un botón que despliega un
   **selector de calendario** para consultar coincidencias de otro día.
@@ -148,8 +158,8 @@ refactor grande — coherente con la Clean Architecture del proyecto.
 - **Formato de la lista de ganadores — PROVISIONAL**: un documento por
   fecha, `winning_numbers/{yyyy-MM-dd}` con el campo `entries` (lista de
   `{loteria, numero}`, texto ambos), que es lo que lee la app; `numbers`
-  (lista de texto) lo sigue escribiendo la función puente (pieza b3, aún sin
-  desplegar) pero la app ya no lo lee. Definido en una sola constante (`winningNumbersSource`). Es la
+  (lista de texto) lo sigue escribiendo la función puente (pieza b3, desplegada entre el 2026-10-05 y el
+  2026-10-06, deducido de la conversación; `entries` verificado en la consola el 2026-10-06) pero la app ya no lo lee. Definido en una sola constante (`winningNumbersSource`). Es la
   lista del DÍA: todas las jornadas de esa fecha muestran la misma.
   (`MockMatchesRepository`, ya borrado, los organizaba por fecha y
   jornada; era una decisión del mock.)
@@ -211,7 +221,7 @@ escribe nada, no usa Firebase y no está exportada en `index.js`.
   lotería. Una entrada con nombre pero sin slug no se empareja: cuenta
   sola. **DECIDIDO por el usuario e IMPLEMENTADO — alias
   `doramaña` → `dorado_mañana`**: después de normalizar, `lotteryKey`
-  aplica la tabla `LOTTERY_KEY_ALIASES` (una sola entrada: `doramana` →
+  aplica la tabla `LOTTERY_KEY_ALIASES` (en b1.1 era una sola entrada; desde la pieza b3 son 6, ver "Pieza b3": `doramana` →
   `dorado_manana`), a las entradas de las dos fuentes; así la manual
   `doramaña` reemplaza a la automática `dorado_mañana`. Respaldo: una
   lectura de solo lectura de `whats-apuestas` del 2026-10-03 en la que
@@ -365,7 +375,8 @@ falsos; desplegado después, el 2026-10-03, ver "Pieza b2 — DESPLEGADA"):
   Bogotá (del 2026-10-03), todas `sin-cambios` en las dos fechas. **HECHO
   (logs del 2026-10-09 18:55 al 2026-10-10 13:55)**: las corridas son al
   minuto **:55** de Bogotá, no al :44; la fase del `every 60 minutes` la fija
-  el momento del último deploy (SUPOSICIÓN: cada deploy la reinicia). Queda **CONFIRMADO** que
+  el momento del último deploy (cada deploy la reinicia). **HECHO (logs del
+  2026-10-10 y 11)**: el deploy de la pieza b4 (2026-10-10, 17:18 de Bogotá, revisión `syncwinningnumbers-00006-yic`) reinició la fase: desde entonces corre al minuto **:19** de Bogotá (el :55 era el de antes de ese deploy). Queda **CONFIRMADO** que
   Cloud Scheduler acepta `"every 60 minutes"` (antes era SUPOSICIÓN). El
   aviso `[GANADORES] descartado ... sin-loteria` se repite en cada corrida
   mientras exista esa entrada manual vacía: es esperado y no afecta nada.
@@ -401,8 +412,7 @@ lectura de `whats-apuestas` del 2026-10-03:
 **PENDIENTE (no decidido)**:
 - ~~Hasta las 13:30 de su fecha, el documento de la API trae datos de otra
   jornada~~ **CERRADO por la pieza b4 (2026-10-10)**: el resultado de T se
-  toma de `resultados_loterias/(T+1)`; ver "Pieza b4" (en vigor cuando se
-  despliegue).
+  toma de `resultados_loterias/(T+1)`; ver "Pieza b4" (desplegada el 2026-10-10 a las 17:18 de Bogotá (revisión `syncwinningnumbers-00006-yic`)).
 - Qué hacer con `discarded` (hoy solo se registra en el log).
 - El índice de grupo de colecciones sobre `fechaJornada` y `rol` (el enlace
   sale del error de la primera consulta con ganadores, en el log
@@ -410,7 +420,7 @@ lectura de `whats-apuestas` del 2026-10-03:
 - Caché de Coincidencias y costo en lecturas.
 - Probar "Ver imagen" con una imagen real.
 
-### Pieza b4 — a qué día pertenece el resultado automático — HECHA en `functions/` (2026-10-10), PENDIENTE DE DESPLIEGUE
+### Pieza b4 — a qué día pertenece el resultado automático — HECHA en `functions/` (2026-10-10), DESPLEGADA y VERIFICADA (2026-10-10 17:18 Bogotá)
 
 **HECHO (lecturas a un punto en el tiempo de `whats-apuestas`, PITR habilitado,
 2026-10-10; cuenta de solo lectura)**:
@@ -469,8 +479,9 @@ escribe) y T así no tiene fuente.
   siquiera si la lista manual de T cambia después de esa hora.
 - El plazo "los resultados del día D valen hasta las 5:30 a.m. de D+1" de la
   decisión anterior no interviene en esta regla.
-- No hay corrección de lo ya escrito mal (por ejemplo `winning_numbers/2026-10-10`
-  con los 9 de día, o `2026-10-09` sin los 22): la función no reescribe
+- No hay corrección de lo ya escrito mal (por ejemplo `2026-10-09` sin los 22 que nunca
+  llegaron; `2026-10-10`, que con el comportamiento anterior quedó con los 9
+  de día, se reescribió con las 32 tras el deploy, ver "Despliegue"): la función no reescribe
   historia. Es una decisión pendiente.
 - `winning_numbers` no tiene historial: lo que se sobrescribe no se recupera
   desde ese proyecto.
@@ -480,8 +491,7 @@ escribe) y T así no tiene fuente.
   inexistente, T produce las 9 de día —, T anterior a las 13:00 con solo la
   manual, el documento T+1 recién creado a las 20:30 y la manual de T sobre la
   automática tomada de T+1.
-- **Despliegue**: pendiente (`firebase deploy --only functions:syncWinningNumbers`
-  tras el visto bueno del usuario); este párrafo se actualiza con el resultado.
+- **Despliegue — HECHO**: desplegada el 2026-10-10 a las 17:18 de Bogotá (revisión `syncwinningnumbers-00006-yic`). **Verificado por lecturas de solo lectura (2026-10-10 y 2026-10-11, sin PITR)**: el deploy reinició la fase del cron y desde entonces corre al minuto :19 de Bogotá (primer resumen a las 18:19 del 10). `winning_numbers/2026-10-10` quedó con 32 entradas, que coinciden con la regla (documento 10-11 más la manual del 10-10, la manual reemplazando a la automática de la misma lotería: mismo número en las 32); se escribió a las 21:19 del 10 y a las 07:19 del 11 (`updateTime` 12:19:07Z) y se conservó intacta después de que el ERP reemplazó el documento 10-11 a las 13:30:35 del 11 (`updatedAt` 18:30:35Z): desde las 14:19 figura `omitida-reemplazada`. `winning_numbers/2026-10-11` se escribió por primera vez a las 14:19 del 11 con las 4 loterías de día que trae el ERP ese día (antioquenita_dia 9428, cash_three_dia 516, chontico_dia 2154, play_four_dia 5329), iguales a `resultados_loterias/2026-10-11`; no hay `manual_lotteries/2026-10-11` ni `resultados_loterias/2026-10-12`. `2026-10-09` figura `omitida-reemplazada` en todas las corridas desde el deploy (su contenido no se leyó en esta verificación). **Comportamiento observado, no un cambio**: una lotería con un valor no numérico en el ERP se descarta por `no-son-cifras` y queda fuera hasta que llega el número: Astro Luna estuvo descartada (WARNING `[GANADORES] descartado` en cada corrida) entre las 21:19 del 10 y las 06:19 del 11, y el 10-10 quedó con 31 entradas hasta las 07:19 del 11, cuando se escribió con las 32.
 
 ### Pieza b3 — cada ganador con su lotería (`entries`) — HECHA (2026-10-05) y DESPLEGADA (entre el 2026-10-05 y el 2026-10-06, deducido de la conversación, sin confirmar)
 
