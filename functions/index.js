@@ -28,6 +28,29 @@ function assertSuperAdmin(request) {
   }
 }
 
+// Un admin normal no puede actuar sobre un superAdmin (cambiarle la
+// contraseña, deshabilitarlo). Los claims del objetivo salen de Auth, nunca de
+// lo que mande el cliente. `allowSuperAdminCaller`: un superAdmin sí puede
+// actuar sobre otra cuenta superAdmin; `false` la protege de todos (borrado).
+async function assertTargetNotProtected(request, uid, { allowSuperAdminCaller }) {
+  let target;
+  try {
+    target = await admin.auth().getUser(uid);
+  } catch (e) {
+    if (e.code === "auth/user-not-found")
+      throw new HttpsError("not-found", "El usuario no existe.");
+    console.error("❌ Error al leer el usuario objetivo:", e.code, e.message);
+    throw new HttpsError("internal", e.message ?? "Error interno del servidor.");
+  }
+  if (target.customClaims?.superAdmin !== true) return;
+  const callerIsSuper = request.auth?.token?.superAdmin === true;
+  if (!(allowSuperAdminCaller && callerIsSuper))
+    throw new HttpsError(
+      "permission-denied",
+      "No se puede modificar a un superusuario."
+    );
+}
+
 // ─── Crear usuario ────────────────────────────────────────────────────────────
 // Ahora cualquier admin puede crear usuarios normales
 exports.createUser = onCall(async (request) => {
@@ -337,6 +360,7 @@ exports.updateUserPassword = onCall(async (request) => {
   const { uid, newPassword } = request.data;
   if (!uid || !newPassword)
     throw new HttpsError("invalid-argument", "uid y newPassword son requeridos.");
+  await assertTargetNotProtected(request, uid, { allowSuperAdminCaller: true });
   await admin.auth().updateUser(uid, { password: newPassword });
   return { success: true };
 });
@@ -346,6 +370,7 @@ exports.deleteUser = onCall(async (request) => {
   assertAdmin(request);
   const { uid } = request.data;
   if (!uid) throw new HttpsError("invalid-argument", "uid es requerido.");
+  await assertTargetNotProtected(request, uid, { allowSuperAdminCaller: false });
   try {
     await admin.auth().deleteUser(uid);
     await firestore.collection("users").doc(uid).delete();
@@ -399,6 +424,7 @@ exports.toggleUserStatus = onCall(async (request) => {
   const { uid, disabled } = request.data;
   if (!uid || disabled === undefined)
     throw new HttpsError("invalid-argument", "uid y disabled son requeridos.");
+  await assertTargetNotProtected(request, uid, { allowSuperAdminCaller: true });
   await admin.auth().updateUser(uid, { disabled });
   await firestore.collection("users").doc(uid).set({ disabled }, { merge: true });
   return { success: true };

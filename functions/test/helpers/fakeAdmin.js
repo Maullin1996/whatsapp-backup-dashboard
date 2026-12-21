@@ -19,10 +19,12 @@ const authFake = {
   getUser: mock.fn(),
   setCustomUserClaims: mock.fn(async () => {}),
   listUsers: mock.fn(async () => ({ users: [] })),
+  updateUser: mock.fn(async () => {}),
+  deleteUser: mock.fn(async () => {}),
 };
 
 const docSet = mock.fn(async () => {});
-const docRef = mock.fn(() => ({ set: docSet }));
+const docRef = mock.fn(() => ({ set: docSet, delete: async () => {} }));
 
 // Estado editable de Firestore.
 const db = {
@@ -82,6 +84,8 @@ function reset() {
   authFake.getUser.mock.resetCalls();
   authFake.setCustomUserClaims.mock.resetCalls();
   authFake.listUsers.mock.resetCalls();
+  authFake.updateUser.mock.resetCalls();
+  authFake.deleteUser.mock.resetCalls();
   docSet.mock.resetCalls();
   docRef.mock.resetCalls();
   groupQuery.mock.resetCalls();

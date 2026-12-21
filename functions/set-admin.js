@@ -18,7 +18,12 @@ async function setSuperAdmin(email, auth = admin.auth()) {
 if (require.main === module) {
   const serviceAccount = require("./serviceAccountKey.json");
   admin.initializeApp({ credential: admin.credential.cert(serviceAccount) });
-  setSuperAdmin("superadmin@gmail.com").then(() => process.exit(0));
+  const email = process.argv[2];
+  if (!email) {
+    console.error("Uso: node set-admin.js <correo>");
+    process.exit(1);
+  }
+  setSuperAdmin(email).then(() => process.exit(0));
 }
 
 module.exports = { mergeSuperAdminClaims, setSuperAdmin };
