@@ -370,15 +370,30 @@ exports.deleteUser = onCall(async (request) => {
   assertAdmin(request);
   const { uid } = request.data;
   if (!uid) throw new HttpsError("invalid-argument", "uid es requerido.");
-  await assertTargetNotProtected(request, uid, { allowSuperAdminCaller: false });
+  // Si la cuenta ya no existe en Auth (un borrado anterior que quedó a medias),
+  // se sigue para limpiar su documento de Firestore en vez de fallar.
+  try {
+    await assertTargetNotProtected(request, uid, { allowSuperAdminCaller: false });
+  } catch (e) {
+    if (e.code !== "not-found") throw e;
+  }
   try {
     await admin.auth().deleteUser(uid);
-    await firestore.collection("users").doc(uid).delete();
-    return { success: true };
   } catch (e) {
-    console.error("❌ Error en deleteUser:", e.code, e.message);
-    throw new HttpsError("internal", e.message ?? "Error interno del servidor.");
+    if (e.code !== "auth/user-not-found") {
+      console.error("❌ Error en deleteUser:", e.code, e.message);
+      throw new HttpsError("internal", e.message ?? "Error interno del servidor.");
+    }
   }
+  // La cuenta ya está borrada (lo importante: ya no puede entrar). Si falla la
+  // limpieza del documento no se devuelve error: la app no podría reintentar
+  // porque el usuario ya no sale en la lista. Se registra el uid para limpiarlo.
+  try {
+    await firestore.collection("users").doc(uid).delete();
+  } catch (e) {
+    console.error("⚠️ deleteUser: cuenta borrada pero quedó el documento users/" + uid, e.code, e.message);
+  }
+  return { success: true };
 });
 
 // ─── Listar usuarios ──────────────────────────────────────────────────────────

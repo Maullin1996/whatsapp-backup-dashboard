@@ -43,7 +43,8 @@ for (const [name, fn, data, sdkCall, superCanAct] of cases) {
       assert.equal(authFake[sdkCall].mock.callCount(), 1);
     });
 
-    test("objetivo inexistente: not-found", async () => {
+    // deleteUser tolera una cuenta ya borrada (ver el describe de abajo).
+    test("objetivo inexistente: not-found", { skip: name === "deleteUser" }, async () => {
       authFake.getUser.mock.mockImplementation(async () => {
         throw Object.assign(new Error("x"), { code: "auth/user-not-found" });
       });
@@ -51,3 +52,25 @@ for (const [name, fn, data, sdkCall, superCanAct] of cases) {
     });
   });
 }
+
+describe("deleteUser: borrado a medias", () => {
+  beforeEach(() => reset());
+  const run = () => deleteUser.run({ auth: ADMIN, data: { uid: "t" }, rawRequest: {} });
+  const notFound = () => Object.assign(new Error("x"), { code: "auth/user-not-found" });
+
+  test("cuenta ya borrada en Auth: no falla (limpia el documento)", async () => {
+    authFake.getUser.mock.mockImplementation(async () => { throw notFound(); });
+    authFake.deleteUser.mock.mockImplementation(async () => { throw notFound(); });
+    assert.deepEqual(await run(), { success: true });
+    authFake.deleteUser.mock.mockImplementation(async () => {});
+  });
+
+  test("falla Auth con otro error: internal", async () => {
+    target({});
+    authFake.deleteUser.mock.mockImplementation(async () => {
+      throw Object.assign(new Error("boom"), { code: "auth/internal-error" });
+    });
+    await assert.rejects(run(), rejectedWith("internal"));
+    authFake.deleteUser.mock.mockImplementation(async () => {});
+  });
+});
