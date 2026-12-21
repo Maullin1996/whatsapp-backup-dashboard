@@ -49,3 +49,6 @@ firebase_options.dart
 
 # Certificados locales de HTTPS (no subir)
 *.pem
+
+# Dependencias de Node
+node_modules/
