@@ -46,3 +46,6 @@ app.*.map.json
 firebase_options.dart
 # Widget Preview related
 .widget_preview/
+
+# Certificados locales de HTTPS (no subir)
+*.pem
