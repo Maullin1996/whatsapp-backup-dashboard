@@ -436,6 +436,31 @@ exports.updateUserGroups = onCall(async (request) => {
   const { uid, allowedGroups } = request.data;
   if (!uid || !Array.isArray(allowedGroups))
     throw new HttpsError("invalid-argument", "uid y allowedGroups (array) son requeridos.");
+  if (allowedGroups.some((g) => typeof g !== "string" || g.trim() === ""))
+    throw new HttpsError("invalid-argument", "allowedGroups solo admite textos no vacíos.");
+
+  // Cada grupo NUEVO debe existir en group_stats (se busca por el campo
+  // `chatJid`, en lotes de 30 por el tope de `in`). Los que el usuario ya
+  // tenía se dejan pasar: un grupo que desapareció después no debe impedir
+  // guardar otros cambios.
+  const [userDoc] = await firestore.getAll(firestore.collection("users").doc(uid));
+  const current = new Set(userDoc.exists ? (userDoc.data().allowedGroups ?? []) : []);
+  const toCheck = [...new Set(allowedGroups)].filter((g) => !current.has(g));
+  const found = new Set();
+  for (let i = 0; i < toCheck.length; i += 30) {
+    const snap = await firestore
+      .collection("group_stats")
+      .where("chatJid", "in", toCheck.slice(i, i + 30))
+      .get();
+    snap.docs.forEach((d) => found.add(d.data().chatJid));
+  }
+  const missing = toCheck.filter((g) => !found.has(g));
+  if (missing.length > 0)
+    throw new HttpsError(
+      "not-found",
+      `Estos grupos no existen: ${missing.join(", ")}.`
+    );
+
   await firestore.collection("users").doc(uid).set({ allowedGroups }, { merge: true });
   return { success: true };
 });

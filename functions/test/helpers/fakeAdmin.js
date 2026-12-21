@@ -35,6 +35,12 @@ const db = {
 };
 
 const groupQuery = mock.fn((field, op, value) => ({
+  // `where("chatJid", "in", [...]).get()`: devuelve los grupos existentes.
+  get: async () => ({
+    docs: (op === "in" ? value : [])
+      .filter((v) => db.groups.has(v))
+      .map((v) => ({ data: () => ({ chatJid: v }) })),
+  }),
   limit: () => ({
     get: async () => {
       const found = field === "chatJid" && op === "==" && db.groups.has(value);
