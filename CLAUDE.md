@@ -123,7 +123,7 @@ One list; the detail lives in `image-review-workflow` ("Pendientes consolidados"
 3. ~~Until 13:30 of its date the API document carries data of another jornada~~ CLOSED by piece b4 (2026-10-10): T's result is read from `resultados_loterias/(T+1)`; deployed 2026-10-10 at 17:18 Bogotá and verified (see piece b4), and what was already written wrong (e.g. `winning_numbers/2026-10-09` without the 22 evening/night numbers) is not corrected by itself.
 4. A winner whose lottery isn't in the list matches nothing; old free-text tickets match nothing; if the Revisor needs a lottery that isn't in the list, today they can't save.
 5. Aliases without a number test: `doradotarde`, `doradonoche`, `pija0`, `pijao`, `pijo` (confirmed by the user); `doramaña` has 119 dates of number coincidence.
-6. Remove `night2` from `ASSIGNABLE_SHIFTS` and from `shiftKeyValido`.
+6. Remove `night2` from `ASSIGNABLE_SHIFTS` (`functions/index.js`) and from `shiftKeyValido` (`firestore.rules.draft`). The rule is published BY HAND in the console, so do it on the deploy day with the rest; the `functions/` part can be done earlier (nothing is deployed until the client approves). Check first that no user still has `night2` in `users/{uid}.reviewShifts`.
 7. Validate `codigo` and `loteria` in the Firestore rules; Storage rules (not in the repo) let any signed-in user write (user's statement).
 8. Probable collection-group index on `rol` for Coincidencias.
 9. Test the real image of a winner (the "Ver imagen" button was removed with the `/matches` redesign; the image now opens from the winner card in `GroupWinnersPage`; still untested with a real image).
@@ -133,6 +133,7 @@ One list; the detail lives in `image-review-workflow` ("Pendientes consolidados"
 13. Review the holiday list every year: it only covers 2026 to 2035.
 14. Update `~/BOT_DOCUMENTATION.md` (server) and `~/check_shift_counts.js`, outside the repos: they still describe the old table with `night2`.
 15. There are no Firebase emulators for the app or the functions (only `firestore-rules-test/` runs a local Firestore emulator for the rules).
+16. **Admin hardening (2026-12-20), committed and pushed (`fc3f695`, `53d23e9`, `8ca3402`), NOT DEPLOYED** (nothing is deployed until the client approves, everything goes out together: functions first, then hosting): `deleteUser`/`updateUserPassword`/`toggleUserStatus` protect superAdmin targets (a regular admin can't change their password or disable them; nobody deletes a superAdmin), `updateUserGroups` validates that new groups exist in `group_stats`, `deleteUser` tolerates a half-done delete. Deploy day: `firebase deploy --only functions` (the 171+ tests in `functions/test/` pass with `npm test`). The test superAdmin `admintest@gmail.com` (set with `node functions/set-admin.js <email>`) has real power in production: disable or delete it when testing ends.
 
 ---
 
